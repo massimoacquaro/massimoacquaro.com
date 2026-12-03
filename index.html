@@ -75,6 +75,8 @@
   .frame img { width: 100%; height: 100%; object-fit: cover; display: block; }
   .unit.p { width: min(100%, calc((100vh - 150px) * 0.75)); }
   .unit.l { width: min(100%, calc((100vh - 150px) * 1.3333)); }
+  .unit.w { width: min(100%, calc((100vh - 150px) * var(--r, 1.3333))); }
+  .unit.w .frame { aspect-ratio: var(--r, 4 / 3); }
   .unit.p .frame { aspect-ratio: 3 / 4; }
   .unit.l .frame { aspect-ratio: 4 / 3; }
   .frame.txt { background: #fff; border: 1px solid #000; padding: 16px; font-size: 26px; line-height: 1.15; display: flex; align-items: flex-end; }
@@ -129,7 +131,7 @@
     main { margin-left: 0; padding: 32px 16px 80px; min-height: 0; }
     html.snap { scroll-snap-type: none; }
     .slide { height: auto; padding: 0 0 40px; display: block; }
-    .unit.p, .unit.l { width: 100%; }
+    .unit.p, .unit.l, .unit.w { width: 100%; }
     .under .t { display: block; }
     #count { right: 16px; bottom: 12px; padding: 2px 0 2px 8px; }
     .grid { grid-template-columns: repeat(3, 1fr); gap: 20px 10px; }
@@ -180,15 +182,17 @@ const CATEGORIES = [
   { n: "01", key: "observe",      name: "Observe" },
   { n: "02", key: "image",        name: "Image" },
   { n: "03", key: "architecture", name: "Architecture" },
-  { n: "04", key: "text",         name: "Text" }
+  { n: "04", key: "text",         name: "Text" },
+  { n: "05", key: "people",       name: "People" }
 ];
 
 // label  = how it reads in the list and captions.
 // tags   = the dot-string after "ID.Category.", in order.
 // images = a number (grey placeholders) or a list of paths, e.g. ["images/ob01-1.jpg", "images/ob01-2.jpg"].
 // body   = optional paragraphs shown on the project page. Text entries can have images: 0.
+// whole  = optional; true shows each image uncropped at its own proportions (e.g. a lookbook sheet).
 const PROJECTS = [
-  { id: "OB01", cat: "observe",      label: "Spring/Summer 2027",              tags: ["SS27", "SpringSummer", "2027"],    images: 10 },
+  { id: "OB01", cat: "observe",      label: "Spring/Summer 2027",              tags: ["SS27", "SpringSummer", "2027"],    images: ["images/ss27-observe-lookbook.jpg"], whole: true },
   { id: "OB02", cat: "observe",      label: "Autumn/Winter 2026",              tags: ["AW26", "AutumnWinter", "2026"],    images: 10 },
   { id: "OB03", cat: "observe",      label: "Spring/Summer 2026",              tags: ["SS26", "SpringSummer", "2026"],    images: 10 },
 
@@ -205,7 +209,11 @@ const PROJECTS = [
   { id: "AR04", cat: "architecture", label: "0334",                            tags: ["0334"],                            images: 7 },
 
   { id: "TX01", cat: "text",         label: "Architect-ural Sex Appeal, 2026", tags: ["Architect-uralSexAppeal", "2026"], images: 0,
-    body: ["Text to come. Paste the essay here, one paragraph per item in this list."] }
+    body: ["Text to come. Paste the essay here, one paragraph per item in this list."] },
+
+  { id: "PE01", cat: "people",       label: "Men I Trust (CAN)",               tags: ["MenITrust", "CAN"],                images: 6 },
+  { id: "PE02", cat: "people",       label: "Bennett Coast (USA)",             tags: ["BennettCoast", "USA"],             images: 6 },
+  { id: "PE03", cat: "people",       label: "Robert Pattinson (UK)",           tags: ["RobertPattinson", "UK"],           images: 6 }
 ];
 /* ============================================================ */
 
@@ -273,8 +281,12 @@ document.addEventListener("mousemove", e => {
 
 // ---------- Slides ----------
 // Each image sits in a 3:4 frame if portrait, 4:3 if landscape (decided when it loads).
-function frameHTML(src, alt) {
-  return `<div class="frame"><img src="${src}" alt="${alt}" onload="this.closest('.unit').className='unit '+(this.naturalWidth>this.naturalHeight?'l':'p')"></div>`;
+// Projects marked `whole` keep each image's own proportions instead, so nothing is cropped.
+function frameHTML(src, alt, whole) {
+  const fit = whole
+    ? `var u=this.closest('.unit');u.className='unit w';u.style.setProperty('--r',this.naturalWidth/this.naturalHeight)`
+    : `this.closest('.unit').className='unit '+(this.naturalWidth>this.naturalHeight?'l':'p')`;
+  return `<div class="frame"><img src="${src}" alt="${alt}" onload="${fit}"></div>`;
 }
 let slides = [];
 function trackCount(labelFor) {
@@ -295,7 +307,7 @@ function viewField(filter) {
   main.innerHTML = list.map(p => {
     const first = imgs(p)[0];
     return `<section class="slide" data-id="${p.id}"><div class="unit p">
-      ${first ? frameHTML(first, p.label) : `<div class="frame txt">${p.label}</div>`}
+      ${first ? frameHTML(first, p.label, p.whole) : `<div class="frame txt">${p.label}</div>`}
       <div class="under"><span class="t">${p.id} ${p.label}</span></div></div></section>`;
   }).join("");
   main.querySelectorAll(".slide").forEach(sl => {
@@ -342,7 +354,7 @@ function viewProject(p, startAt = 0) {
 
   document.documentElement.classList.add("snap");
   main.innerHTML = list.map((src, k) => `<section class="slide"><div class="unit p">
-      ${frameHTML(src, p.label + " " + (k + 1))}
+      ${frameHTML(src, p.label + " " + (k + 1), p.whole)}
       <div class="under"><span><b>${p.label}</b>&nbsp;&nbsp;<span class="muted">${p.id}/${pad(k + 1)}</span></span>
       ${k === 0 ? `<span class="muted">${dotString(p)}</span>` : ""}</div></div></section>`).join("");
   // Click an image to go to the next one; after the last, the next project
